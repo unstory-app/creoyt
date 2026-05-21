@@ -1,0 +1,165 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// User and Authentication
+model User {
+  id            String    @id @default(cuid())
+  username      String?   @unique @db.VarChar(30) @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  bio           String?   @db.Text
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  role          Role      @default(USER)
+  plan          Plan      @default(FREE)
+
+
+  // Billing
+  subscriptions Subscription[]
+  transactions  Transaction[]
+  channels     Channel[]
+
+  @@index([email])
+  @@index([username])
+  project Project[]
+  article Article[]
+}
+
+model Project {
+  id          String    @id @default(cuid())
+  userId      String
+  name        String
+  description String?   @db.Text
+  jsonData    String?   @db.Text
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  article     Article[]
+  @@index([userId])
+}
+
+
+model Article {
+  id          String    @id @default(cuid())
+  userId      String
+  title       String
+  content     String?   @db.Text
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId     Project   @relation(fields: [userId], references: [id], onDelete: Cascade, map: "Article_projectId_fkey")
+  articleType  ArticleType?
+  @@index([userId])
+}
+
+
+
+model Channel {
+  id              String    @id
+  userId          String
+  name            String
+  description     String?   @db.Text
+  customUrl       String?
+  thumbnailUrl    String?
+  subscriberCount Int       @default(0)
+  videoCount      Int       @default(0)
+  viewCount       Int       @default(0)
+  lastSynced      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+
+
+
+model Subscription {
+  id          String    @id @default(cuid())
+  userId      String
+  plan        Plan
+  status      SubStatus @default(ACTIVE)
+  startDate   DateTime  @default(now())
+  endDate     DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now())
+  
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@index([userId])
+  @@index([status])
+}
+
+model Transaction {
+  id              String    @id @default(cuid())
+  userId          String
+  subscriptionId  String
+  amount          Decimal   @db.Decimal(10, 2)
+  currency        String    @default("USD")
+  status          PaymentStatus
+  provider        String
+  createdAt       DateTime  @default(now())
+  
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscription    Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([subscriptionId])
+}
+
+enum Role {
+  USER
+  ADMIN
+  MODERATOR
+}
+
+enum Plan {
+  FREE
+  PRO
+  ENTERPRISE
+}
+
+enum SubStatus {
+  ACTIVE
+  CANCELLED
+  EXPIRED
+  PENDING
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum ArticleType {
+  BLOG
+  NEWS
+  TUTORIAL
+  REVIEW
+  INTERVIEW
+  OPINION
+  OUTLINE
+  SUMMARY
+  SCRIPT
+  OTHER
+}
